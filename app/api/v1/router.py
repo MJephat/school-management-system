@@ -1,13 +1,17 @@
-
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 
+from app.modules.tenancy.router import router as school_router
+from app.modules.authentication.router import router as auth_router
+
 
 router = APIRouter()
 
+router.include_router(school_router)
+router.include_router(auth_router)
 
 @router.get("/health")
 def health_check():
