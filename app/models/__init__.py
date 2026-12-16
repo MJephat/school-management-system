@@ -5,3 +5,4 @@ from app.models.role import Role, MembershipRole
 from app.models.permission import Permission, RolePermission
 from app.models.academic_year import AcademicYear
 from app.models.audit_log import AuditLog
+from app.modules.academics.models import ( GradeLevel, Stream, Department, Pathway, Subject, Classroom, ClassSubject, SubjectCombination, CombinationSubject,)
