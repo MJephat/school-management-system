@@ -9,6 +9,8 @@ from app.modules.authentication.router import router as auth_router
 from app.modules.academics.router import router as academics_router
 from app.modules.students.router import router as students_router
 from app.modules.academics.academic_years.router import (router as academic_years_router,)
+from app.modules.guardians.router import router as guardians_router
+
 
 
 
@@ -19,6 +21,7 @@ router.include_router(auth_router)
 router.include_router(academics_router)
 router.include_router(students_router)
 router.include_router(academic_years_router)
+router.include_router(guardians_router)
 
 @router.get("/health")
 def health_check():

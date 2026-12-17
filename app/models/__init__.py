@@ -7,3 +7,4 @@ from app.models.academic_year import AcademicYear
 from app.models.audit_log import AuditLog
 from app.modules.academics.models import ( GradeLevel, Stream, Department, Pathway, Subject, Classroom, ClassSubject, SubjectCombination, CombinationSubject,)
 from app.modules.students.models import (Student, StudentEnrollment, StudentClassHistory,)
+from app.modules.guardians.models import Guardian, StudentGuardian
