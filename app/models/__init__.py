@@ -10,3 +10,4 @@ from app.modules.students.models import (Student, StudentEnrollment, StudentClas
 from app.modules.guardians.models import Guardian, StudentGuardian
 from app.modules.staff.models import ( StaffMember, TeacherProfile, TeacherSubject,)
 from app.modules.timetable.models import (Timetable, Period, TimetableEntry,)
+from app.modules.attendance.models import (AttendanceSession, StudentAttendance,)
