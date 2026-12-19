@@ -11,3 +11,4 @@ from app.modules.guardians.models import Guardian, StudentGuardian
 from app.modules.staff.models import ( StaffMember, TeacherProfile, TeacherSubject,)
 from app.modules.timetable.models import (Timetable, Period, TimetableEntry,)
 from app.modules.attendance.models import (AttendanceSession, StudentAttendance,)
+from app.modules.examinations.models import (Examination,AssessmentComponent,StudentMark, GradingScale, GradeBand,)
