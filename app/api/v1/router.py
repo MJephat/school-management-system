@@ -14,6 +14,7 @@ from app.modules.staff.router import router as staff_router
 from app.modules.timetable.router import router as timetable_router
 from app.modules.attendance.router import router as attendance_router
 from app.modules.examinations.router import router as examinations_router
+from app.modules.examinations.report_router import (router as report_cards_router,)
 
 
 router = APIRouter()
@@ -28,6 +29,7 @@ router.include_router(staff_router)
 router.include_router(timetable_router)
 router.include_router(attendance_router)
 router.include_router(examinations_router)
+router.include_router(report_cards_router)
 
 @router.get("/health")
 def health_check():

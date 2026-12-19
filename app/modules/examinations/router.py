@@ -8,7 +8,8 @@ from app.db.database import get_db
 from app.core.dependencies import get_current_membership
 
 from app.modules.examinations import service
-from app.modules.examinations.schemas import (ExaminationCreate, ExaminationResponse, AssessmentComponentCreate, AssessmentComponentResponse, BulkMarksCreate, StudentMarkResponse, StudentMarkUpdate, GradingScaleCreate, GradingScaleResponse, GradeBandCreate, GradeBandResponse,)
+from app.modules.examinations.schemas import (ExaminationCreate, ExaminationResponse, AssessmentComponentCreate, AssessmentComponentResponse, BulkMarksCreate, StudentMarkResponse, StudentMarkUpdate, GradingScaleCreate, GradingScaleResponse, GradeBandCreate, GradeBandResponse, AssessmentComponentUpdate)
+from app.modules.examinations.models import (Examination, AssessmentComponent, StudentMark, GradingScale, GradeBand)
 
 router = APIRouter(
     prefix="/examinations",
@@ -255,3 +256,32 @@ def list_grade_bands(
         membership.school_id,
         grading_scale_id,
     )
+
+
+@router.patch("/components/{component_id}", response_model=AssessmentComponentResponse)
+def update_assessment_component(
+    component_id: UUID,
+    data: AssessmentComponentUpdate,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    component = db.query(AssessmentComponent).filter(
+        AssessmentComponent.id == component_id,
+        AssessmentComponent.school_id == membership.school_id,
+    ).first()
+
+    if not component:
+        raise HTTPException(
+            status_code=404,
+            detail="Assessment component not found"
+        )
+
+    updates = data.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        setattr(component, field, value)
+
+    db.commit()
+    db.refresh(component)
+
+    return component

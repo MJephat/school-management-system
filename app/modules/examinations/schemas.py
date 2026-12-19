@@ -48,6 +48,22 @@ class AssessmentComponentCreate(BaseModel):
     max_score: Decimal = Field(gt=0, max_digits=7, decimal_places=2)
     weight: Decimal = Field(default=Decimal("100"), ge=0, le=100)
 
+class AssessmentComponentUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=150)
+    assessment_type: str | None = Field(default=None, min_length=2, max_length=50)
+    max_score: Decimal | None = Field(
+        default=None,
+        gt=0,
+        max_digits=7,
+        decimal_places=2
+    )
+    weight: Decimal | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        max_digits=7,
+        decimal_places=2
+    )
 
 class AssessmentComponentResponse(BaseModel):
     id: UUID
@@ -137,3 +153,54 @@ class GradeBandResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+class ReportCardComponentResultResponse(BaseModel):
+    id: UUID
+    assessment_component_id: UUID
+    component_name: str
+    score: Decimal
+    max_score: Decimal
+    weight: Decimal
+    weighted_contribution: Decimal
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ReportCardSubjectResultResponse(BaseModel):
+    id: UUID
+    subject_id: UUID
+    subject_name: str
+    total_score: Decimal
+    grade: str | None
+    points: Decimal | None
+    remarks: str | None
+    components: list[ReportCardComponentResultResponse] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class StudentReportCardResponse(BaseModel):
+    id: UUID
+    examination_id: UUID
+    student_id: UUID
+    enrollment_id: UUID
+    classroom_id: UUID
+    total_score: Decimal | None
+    average_score: Decimal | None
+    overall_grade: str | None
+    aggregate_points: Decimal | None
+    position: int | None
+    status: str
+    generated_at: datetime
+    published_at: datetime | None = None
+    subjects: list[ReportCardSubjectResultResponse] = []
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class GenerateReportCardsRequest(BaseModel):
+    examination_id: UUID
+    classroom_id: UUID
+    grading_scale_id: UUID

@@ -12,3 +12,4 @@ from app.modules.staff.models import ( StaffMember, TeacherProfile, TeacherSubje
 from app.modules.timetable.models import (Timetable, Period, TimetableEntry,)
 from app.modules.attendance.models import (AttendanceSession, StudentAttendance,)
 from app.modules.examinations.models import (Examination,AssessmentComponent,StudentMark, GradingScale, GradeBand,)
+from app.modules.examinations.report_models import (StudentReportCard, ReportCardSubjectResult, ReportCardComponentResult,)
