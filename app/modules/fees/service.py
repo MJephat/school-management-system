@@ -1,4 +1,4 @@
-
+from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
@@ -7,9 +7,21 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.modules.fees.models import ( FeeCategory, FeeStructure, FeeStructureItem, StudentInvoice, StudentInvoiceItem, FeePayment, PaymentAllocation, FeeAuditLog, StudentInvoice)
-
+from app.modules.fees.models import (
+    FeePayment,
+    PaymentAllocation,
+    StudentInvoice,
+    FeeStructure,
+    StudentInvoice,
+    PaymentAllocation,
+    FeeStructure,
+    FeePayment,
+)
 from app.modules.students.models import Student
 from app.modules.students.models import StudentEnrollment
+from app.modules.academics.models import Classroom
+from app.modules.students.models import Student
+
 
 
 # -------------------------
@@ -733,4 +745,504 @@ def get_payment_receipt(db: Session, school_id, payment_id):
         "allocations": allocations,
         "total_allocated": total_allocated,
         "unallocated_amount": unallocated_amount,
+    }
+
+
+def get_daily_collections_report(
+    db: Session,
+    school_id,
+    start_date: date,
+    end_date: date,
+):
+    if start_date > end_date:
+        raise HTTPException(
+            status_code=400,
+            detail="Start date cannot be after end date",
+        )
+
+    results = (
+        db.query(
+            func.date(FeePayment.payment_date).label("collection_date"),
+            FeePayment.payment_method,
+            func.count(FeePayment.id).label("payment_count"),
+            func.sum(FeePayment.amount).label("total_amount"),
+        )
+        .filter(
+            FeePayment.school_id == school_id,
+            func.date(FeePayment.payment_date) >= start_date,
+            func.date(FeePayment.payment_date) <= end_date,
+        )
+        .group_by(
+            func.date(FeePayment.payment_date),
+            FeePayment.payment_method,
+        )
+        .order_by(
+            func.date(FeePayment.payment_date).asc(),
+            FeePayment.payment_method.asc(),
+        )
+        .all()
+    )
+
+    daily_data = {}
+
+    total_collected = Decimal("0.00")
+    total_payments = 0
+
+    for row in results:
+        collection_date = row.collection_date
+        amount = Decimal(str(row.total_amount or 0))
+        payment_count = int(row.payment_count)
+
+        if collection_date not in daily_data:
+            daily_data[collection_date] = {
+                "collection_date": collection_date,
+                "payment_count": 0,
+                "total_amount": Decimal("0.00"),
+                "payment_methods": [],
+            }
+
+        daily_data[collection_date]["payment_count"] += payment_count
+
+        daily_data[collection_date]["total_amount"] += amount
+
+        daily_data[collection_date]["payment_methods"].append({
+            "payment_method": row.payment_method,
+            "payment_count": payment_count,
+            "total_amount": amount,
+        })
+
+        total_collected += amount
+        total_payments += payment_count
+
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "total_collected": total_collected,
+        "total_payments": total_payments,
+        "daily_collections": list(daily_data.values()),
+    }
+
+
+def get_term_collections_report(
+    db: Session,
+    school_id,
+    academic_year_id,
+    term: str,
+):
+    # Base query: only allocations belonging to the
+    # selected school's invoices and fee structures.
+    base_query = (
+        db.query(
+            PaymentAllocation,
+            FeePayment,
+            StudentInvoice,
+            FeeStructure,
+        )
+        .join(
+            FeePayment,
+            PaymentAllocation.payment_id == FeePayment.id,
+        )
+        .join(
+            StudentInvoice,
+            PaymentAllocation.invoice_id == StudentInvoice.id,
+        )
+        .join(
+            FeeStructure,
+            StudentInvoice.fee_structure_id == FeeStructure.id,
+        )
+        .filter(
+            PaymentAllocation.school_id == school_id,
+            FeePayment.school_id == school_id,
+            StudentInvoice.school_id == school_id,
+            FeeStructure.school_id == school_id,
+            StudentInvoice.academic_year_id == academic_year_id,
+            FeeStructure.term == term,
+        )
+    )
+
+    # Total allocated collections and distinct payments.
+    totals = (
+        db.query(
+            func.coalesce(
+                func.sum(PaymentAllocation.amount),
+                0,
+            ).label("total_collected"),
+            func.count(
+                func.distinct(FeePayment.id)
+            ).label("total_payments"),
+        )
+        .join(
+            FeePayment,
+            PaymentAllocation.payment_id == FeePayment.id,
+        )
+        .join(
+            StudentInvoice,
+            PaymentAllocation.invoice_id == StudentInvoice.id,
+        )
+        .join(
+            FeeStructure,
+            StudentInvoice.fee_structure_id == FeeStructure.id,
+        )
+        .filter(
+            PaymentAllocation.school_id == school_id,
+            FeePayment.school_id == school_id,
+            StudentInvoice.school_id == school_id,
+            FeeStructure.school_id == school_id,
+            StudentInvoice.academic_year_id == academic_year_id,
+            FeeStructure.term == term,
+        )
+        .first()
+    )
+
+    # Collections grouped by payment method.
+    method_rows = (
+        db.query(
+            FeePayment.payment_method.label("payment_method"),
+            func.count(
+                func.distinct(FeePayment.id)
+            ).label("payment_count"),
+            func.sum(
+                PaymentAllocation.amount
+            ).label("total_amount"),
+        )
+        .join(
+            PaymentAllocation,
+            PaymentAllocation.payment_id == FeePayment.id,
+        )
+        .join(
+            StudentInvoice,
+            PaymentAllocation.invoice_id == StudentInvoice.id,
+        )
+        .join(
+            FeeStructure,
+            StudentInvoice.fee_structure_id == FeeStructure.id,
+        )
+        .filter(
+            PaymentAllocation.school_id == school_id,
+            FeePayment.school_id == school_id,
+            StudentInvoice.school_id == school_id,
+            FeeStructure.school_id == school_id,
+            StudentInvoice.academic_year_id == academic_year_id,
+            FeeStructure.term == term,
+        )
+        .group_by(FeePayment.payment_method)
+        .order_by(FeePayment.payment_method)
+        .all()
+    )
+
+    # Collections grouped by payment date.
+    daily_rows = (
+        db.query(
+            func.date(
+                FeePayment.payment_date
+            ).label("collection_date"),
+            func.count(
+                func.distinct(FeePayment.id)
+            ).label("payment_count"),
+            func.sum(
+                PaymentAllocation.amount
+            ).label("total_amount"),
+        )
+        .join(
+            PaymentAllocation,
+            PaymentAllocation.payment_id == FeePayment.id,
+        )
+        .join(
+            StudentInvoice,
+            PaymentAllocation.invoice_id == StudentInvoice.id,
+        )
+        .join(
+            FeeStructure,
+            StudentInvoice.fee_structure_id == FeeStructure.id,
+        )
+        .filter(
+            PaymentAllocation.school_id == school_id,
+            FeePayment.school_id == school_id,
+            StudentInvoice.school_id == school_id,
+            FeeStructure.school_id == school_id,
+            StudentInvoice.academic_year_id == academic_year_id,
+            FeeStructure.term == term,
+        )
+        .group_by(
+            func.date(FeePayment.payment_date)
+        )
+        .order_by(
+            func.date(FeePayment.payment_date)
+        )
+        .all()
+    )
+
+    return {
+        "academic_year_id": academic_year_id,
+        "term": term,
+        "total_collected": Decimal(
+            str(totals.total_collected or 0)
+        ),
+        "total_payments": int(totals.total_payments or 0),
+        "payment_methods": [
+            {
+                "payment_method": row.payment_method,
+                "payment_count": int(row.payment_count),
+                "total_amount": Decimal(str(row.total_amount or 0)),
+            }
+            for row in method_rows
+        ],
+        "daily_collections": [
+            {
+                "collection_date": row.collection_date,
+                "payment_count": int(row.payment_count),
+                "total_amount": Decimal(str(row.total_amount or 0)),
+            }
+            for row in daily_rows
+        ],
+    }
+
+
+def get_outstanding_fees_report(
+    db: Session,
+    school_id,
+    academic_year_id=None,
+    term=None,
+    classroom_id=None,
+):
+    query = (
+        db.query(
+            StudentInvoice.id.label("invoice_id"),
+            StudentInvoice.invoice_number,
+            StudentInvoice.student_id,
+            Student.first_name,
+            Student.last_name,
+            Student.admission_number,
+            StudentInvoice.classroom_id,
+            Classroom.name.label("classroom_name"),
+            StudentInvoice.academic_year_id,
+            FeeStructure.term,
+            StudentInvoice.total_amount,
+            StudentInvoice.due_date,
+            StudentInvoice.status,
+            func.coalesce(
+                func.sum(PaymentAllocation.amount),
+                0,
+            ).label("amount_paid"),
+        )
+        .join(
+            Student,
+            Student.id == StudentInvoice.student_id,
+        )
+        .join(
+            Classroom,
+            Classroom.id == StudentInvoice.classroom_id,
+        )
+        .join(
+            FeeStructure,
+            FeeStructure.id == StudentInvoice.fee_structure_id,
+        )
+        .outerjoin(
+            PaymentAllocation,
+            (
+                PaymentAllocation.invoice_id == StudentInvoice.id
+            )
+            & (
+                PaymentAllocation.school_id == school_id
+            ),
+        )
+        .filter(
+            StudentInvoice.school_id == school_id,
+            Student.school_id == school_id,
+            Classroom.school_id == school_id,
+            FeeStructure.school_id == school_id,
+            StudentInvoice.status != "void",
+        )
+        .group_by(
+            StudentInvoice.id,
+            StudentInvoice.invoice_number,
+            StudentInvoice.student_id,
+            Student.first_name,
+            Student.last_name,
+            Student.admission_number,
+            StudentInvoice.classroom_id,
+            Classroom.name,
+            StudentInvoice.academic_year_id,
+            FeeStructure.term,
+            StudentInvoice.total_amount,
+            StudentInvoice.due_date,
+            StudentInvoice.status,
+        )
+        .having(
+            StudentInvoice.total_amount
+            - func.coalesce(func.sum(PaymentAllocation.amount), 0)
+            > 0
+        )
+    )
+
+    if academic_year_id:
+        query = query.filter(
+            StudentInvoice.academic_year_id == academic_year_id
+        )
+
+    if term:
+        query = query.filter(
+            FeeStructure.term == term
+        )
+
+    if classroom_id:
+        query = query.filter(
+            StudentInvoice.classroom_id == classroom_id
+        )
+
+    results = query.order_by(
+        Classroom.name.asc(),
+        Student.last_name.asc(),
+        Student.first_name.asc(),
+        StudentInvoice.due_date.asc(),
+    ).all()
+
+    classroom_data = {}
+
+    total_invoiced = Decimal("0.00")
+    total_paid = Decimal("0.00")
+    total_outstanding = Decimal("0.00")
+
+    all_student_ids = set()
+
+    for row in results:
+        invoice_total = Decimal(str(row.total_amount))
+        amount_paid = Decimal(str(row.amount_paid or 0))
+        outstanding = invoice_total - amount_paid
+
+        student_name = " ".join(
+            part for part in [row.first_name, row.last_name] if part
+        )
+
+        invoice = {
+            "invoice_id": row.invoice_id,
+            "invoice_number": row.invoice_number,
+            "student_id": row.student_id,
+            "student_name": student_name,
+            "admission_number": row.admission_number,
+            "classroom_id": row.classroom_id,
+            "classroom_name": row.classroom_name,
+            "academic_year_id": row.academic_year_id,
+            "term": row.term,
+            "total_amount": invoice_total,
+            "amount_paid": amount_paid,
+            "outstanding_amount": outstanding,
+            "due_date": row.due_date,
+            "status": row.status,
+        }
+
+        classroom_key = row.classroom_id
+
+        if classroom_key not in classroom_data:
+            classroom_data[classroom_key] = {
+                "classroom_id": row.classroom_id,
+                "classroom_name": row.classroom_name,
+                "invoice_count": 0,
+                "student_ids": set(),
+                "outstanding_amount": Decimal("0.00"),
+                "invoices": [],
+            }
+
+        classroom = classroom_data[classroom_key]
+
+        classroom["invoice_count"] += 1
+        classroom["student_ids"].add(row.student_id)
+        classroom["outstanding_amount"] += outstanding
+        classroom["invoices"].append(invoice)
+
+        all_student_ids.add(row.student_id)
+
+        total_invoiced += invoice_total
+        total_paid += amount_paid
+        total_outstanding += outstanding
+
+    classrooms = []
+
+    for classroom in classroom_data.values():
+        classrooms.append({
+            "classroom_id": classroom["classroom_id"],
+            "classroom_name": classroom["classroom_name"],
+            "invoice_count": classroom["invoice_count"],
+            "student_count": len(classroom["student_ids"]),
+            "outstanding_amount": classroom["outstanding_amount"],
+            "invoices": classroom["invoices"],
+        })
+
+    return {
+        "academic_year_id": academic_year_id,
+        "term": term,
+        "classroom_id": classroom_id,
+        "total_invoices": len(results),
+        "total_students": len(all_student_ids),
+        "total_invoiced": total_invoiced,
+        "total_paid": total_paid,
+        "total_outstanding": total_outstanding,
+        "classrooms": classrooms,
+    }
+
+
+def get_payment_method_summary(
+    db: Session,
+    school_id,
+    start_date: date | None = None,
+    end_date: date | None = None,
+):
+    if start_date and end_date and start_date > end_date:
+        raise ValueError("Start date cannot be after end date.")
+
+    query = db.query(
+        FeePayment.payment_method.label("payment_method"),
+        func.count(FeePayment.id).label("payment_count"),
+        func.coalesce(func.sum(FeePayment.amount), 0).label("total_amount"),
+    ).filter(
+        FeePayment.school_id == school_id
+    )
+
+    if start_date:
+        query = query.filter(
+            FeePayment.payment_date >= start_date
+        )
+
+    if end_date:
+        query = query.filter(
+            FeePayment.payment_date <= end_date
+        )
+
+    results = (
+        query.group_by(FeePayment.payment_method)
+        .order_by(FeePayment.payment_method)
+        .all()
+    )
+
+    total_payments = sum(row.payment_count for row in results)
+
+    total_collected = sum(
+        (Decimal(str(row.total_amount)) for row in results),
+        Decimal("0"),
+    )
+
+    payment_methods = []
+
+    for row in results:
+        amount = Decimal(str(row.total_amount))
+
+        percentage = (
+            (amount / total_collected) * Decimal("100")
+            if total_collected > 0
+            else Decimal("0")
+        )
+
+        payment_methods.append({
+            "payment_method": row.payment_method,
+            "payment_count": row.payment_count,
+            "total_amount": amount,
+            "percentage": percentage.quantize(Decimal("0.01")),
+        })
+
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "total_payments": total_payments,
+        "total_collected": total_collected,
+        "payment_methods": payment_methods,
     }

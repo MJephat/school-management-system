@@ -169,3 +169,95 @@ class PaymentReceiptResponse(BaseModel):
     allocations: list[PaymentReceiptAllocationResponse]
     total_allocated: Decimal
     unallocated_amount: Decimal
+
+class DailyCollectionBreakdown(BaseModel):
+    payment_method: str
+    payment_count: int
+    total_amount: Decimal
+
+
+class DailyCollectionDay(BaseModel):
+    collection_date: date
+    payment_count: int
+    total_amount: Decimal
+    payment_methods: list[DailyCollectionBreakdown]
+
+
+class DailyCollectionsReport(BaseModel):
+    start_date: date
+    end_date: date
+    total_collected: Decimal
+    total_payments: int
+    daily_collections: list[DailyCollectionDay]
+
+class TermCollectionMethodBreakdown(BaseModel):
+    payment_method: str
+    payment_count: int
+    total_amount: Decimal
+
+
+class TermCollectionDay(BaseModel):
+    collection_date: date
+    payment_count: int
+    total_amount: Decimal
+
+
+class TermCollectionsReport(BaseModel):
+    academic_year_id: UUID
+    term: str
+    total_collected: Decimal
+    total_payments: int
+    payment_methods: list[TermCollectionMethodBreakdown]
+    daily_collections: list[TermCollectionDay]
+
+class OutstandingInvoiceItem(BaseModel):
+    invoice_id: UUID
+    invoice_number: str
+    student_id: UUID
+    student_name: str
+    admission_number: str
+    classroom_id: UUID
+    classroom_name: str
+    academic_year_id: UUID
+    term: str
+    total_amount: Decimal
+    amount_paid: Decimal
+    outstanding_amount: Decimal
+    due_date: date | None
+    status: str
+
+
+class OutstandingClassroomSummary(BaseModel):
+    classroom_id: UUID
+    classroom_name: str
+    invoice_count: int
+    student_count: int
+    outstanding_amount: Decimal
+    invoices: list[OutstandingInvoiceItem]
+
+
+class OutstandingFeesReport(BaseModel):
+    academic_year_id: UUID | None
+    term: str | None
+    classroom_id: UUID | None
+    total_invoices: int
+    total_students: int
+    total_invoiced: Decimal
+    total_paid: Decimal
+    total_outstanding: Decimal
+    classrooms: list[OutstandingClassroomSummary]
+
+
+class PaymentMethodBreakdown(BaseModel):
+    payment_method: str
+    payment_count: int
+    total_amount: Decimal
+    percentage: Decimal
+
+
+class PaymentMethodSummaryReport(BaseModel):
+    start_date: date | None
+    end_date: date | None
+    total_payments: int
+    total_collected: Decimal
+    payment_methods: list[PaymentMethodBreakdown]

@@ -1,4 +1,4 @@
-
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, HTTPException
@@ -23,6 +23,10 @@ from app.modules.fees.schemas import (
     PaymentAllocationCreate,
     PaymentAllocationResponse,
     PaymentReceiptResponse,
+    DailyCollectionsReport,
+    TermCollectionsReport,
+    OutstandingFeesReport,
+    PaymentMethodSummaryReport
 )
 
 
@@ -286,3 +290,81 @@ def download_payment_receipt(
             "Content-Disposition": f'attachment; filename="{filename}"'
         },
     )
+
+
+@router.get(
+    "/reports/daily-collections",
+    response_model=DailyCollectionsReport,
+)
+def daily_collections_report(
+    start_date: date,
+    end_date: date,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    return service.get_daily_collections_report(
+        db=db,
+        school_id=membership.school_id,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+
+@router.get(
+    "/reports/term-collections",
+    response_model=TermCollectionsReport,
+)
+def term_collections_report(
+    academic_year_id: UUID,
+    term: str,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    return service.get_term_collections_report(
+        db=db,
+        school_id=membership.school_id,
+        academic_year_id=academic_year_id,
+        term=term,
+    )
+
+@router.get(
+    "/reports/outstanding-balances",
+    response_model=OutstandingFeesReport,
+)
+def outstanding_fees_report(
+    academic_year_id: UUID | None = None,
+    term: str | None = None,
+    classroom_id: UUID | None = None,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    return service.get_outstanding_fees_report(
+        db=db,
+        school_id=membership.school_id,
+        academic_year_id=academic_year_id,
+        term=term,
+        classroom_id=classroom_id,
+    )
+
+@router.get(
+    "/reports/payment-method-summary",
+    response_model=PaymentMethodSummaryReport,
+)
+def payment_method_summary_report(
+    start_date: date | None = None,
+    end_date: date | None = None,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    try:
+        return service.get_payment_method_summary(
+            db=db,
+            school_id=membership.school_id,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
