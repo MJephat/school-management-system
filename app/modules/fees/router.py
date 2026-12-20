@@ -1,9 +1,10 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response, HTTPException
 from sqlalchemy.orm import Session
-
+from app.modules.fees.receipt_pdf import generate_payment_receipt_pdf
+from app.models import School
 from app.db.database import get_db
 from app.core.dependencies import get_current_membership
 
@@ -21,6 +22,7 @@ from app.modules.fees.schemas import (
     FeePaymentResponse,
     PaymentAllocationCreate,
     PaymentAllocationResponse,
+    PaymentReceiptResponse,
 )
 
 
@@ -187,6 +189,7 @@ def record_fee_payment(
         db=db,
         school_id=membership.school_id,
         data=data,
+        actor_user_id=getattr(membership, "user_id", None),
     )
 
 
@@ -204,8 +207,8 @@ def allocate_payment(
         db=db,
         school_id=membership.school_id,
         data=data,
+        actor_user_id=getattr(membership, "user_id", None),
     )
-
 
 # -------------------------
 # Student Fee Balances
@@ -221,4 +224,65 @@ def get_student_fee_balance(
         db=db,
         school_id=membership.school_id,
         student_id=student_id,
+    )
+
+
+@router.get(
+    "/payments/{payment_id}/receipt",
+    response_model=PaymentReceiptResponse,
+)
+def get_payment_receipt(
+    payment_id: UUID,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    return service.get_payment_receipt(
+        db=db,
+        school_id=membership.school_id,
+        payment_id=payment_id,
+    )
+
+
+@router.get(
+    "/payments/{payment_id}/receipt/pdf",
+    response_class=Response,
+)
+def download_payment_receipt(
+    payment_id: UUID,
+    db: Session = Depends(get_db),
+    membership=Depends(get_current_membership),
+):
+    receipt_data = service.get_payment_receipt(
+        db=db,
+        school_id=membership.school_id,
+        payment_id=payment_id,
+    )
+
+    school = (
+        db.query(School)
+        .filter(
+            School.id == membership.school_id,
+        )
+        .first()
+    )
+
+    if not school:
+        raise HTTPException(
+            status_code=404,
+            detail="School not found",
+        )
+
+    pdf_bytes = generate_payment_receipt_pdf(
+        school=school,
+        receipt_data=receipt_data,
+    )
+
+    filename = f"receipt-{receipt_data['payment'].receipt_number}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        },
     )

@@ -1,21 +1,8 @@
 
 from uuid import uuid4
+from sqlalchemy import JSON
 
-from sqlalchemy import (
-    Boolean,
-    CheckConstraint,
-    Column,
-    Date,
-    DateTime,
-    ForeignKey,
-    Index,
-    Numeric,
-    String,
-    Text,
-    UniqueConstraint,
-    func,
-    text,
-)
+from sqlalchemy import ( Boolean, CheckConstraint,  Column, Date, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, func, text,)
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.db.base import Base
@@ -398,6 +385,53 @@ class PaymentAllocation(Base):
     amount = Column(Numeric(12, 2), nullable=False)
 
     allocated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+
+
+class FeeAuditLog(Base):
+    __tablename__ = "fee_audit_logs"
+
+    __table_args__ = (
+        Index(
+            "ix_fee_audit_school_entity",
+            "school_id",
+            "entity_type",
+            "entity_id",
+        ),
+        Index(
+            "ix_fee_audit_school_created",
+            "school_id",
+            "created_at",
+        ),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+
+    school_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("schools.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    # User who performed the financial operation.
+    actor_user_id = Column(UUID(as_uuid=True), nullable=True)
+
+    action = Column(String(50), nullable=False)
+    entity_type = Column(String(50), nullable=False)
+    entity_id = Column(UUID(as_uuid=True), nullable=False)
+
+    description = Column(Text, nullable=True)
+
+    old_values = Column(JSON, nullable=True)
+    new_values = Column(JSON, nullable=True)
+
+    created_at = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),

@@ -155,3 +155,17 @@ class PaymentAllocationResponse(BaseModel):
     allocated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+class PaymentReceiptAllocationResponse(BaseModel):
+    invoice_id: UUID
+    invoice_number: str
+    amount: Decimal
+    allocated_at: datetime
+
+
+class PaymentReceiptResponse(BaseModel):
+    payment: FeePaymentResponse
+    student_name: str
+    allocations: list[PaymentReceiptAllocationResponse]
+    total_allocated: Decimal
+    unallocated_amount: Decimal

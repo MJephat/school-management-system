@@ -6,15 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.modules.fees.models import (
-    FeeCategory,
-    FeeStructure,
-    FeeStructureItem,
-    StudentInvoice,
-    StudentInvoiceItem,
-    FeePayment,
-    PaymentAllocation,
-)
+from app.modules.fees.models import ( FeeCategory, FeeStructure, FeeStructureItem, StudentInvoice, StudentInvoiceItem, FeePayment, PaymentAllocation, FeeAuditLog, StudentInvoice)
 
 from app.modules.students.models import Student
 from app.modules.students.models import StudentEnrollment
@@ -23,6 +15,30 @@ from app.modules.students.models import StudentEnrollment
 # -------------------------
 # Helpers
 # -------------------------
+
+def write_fee_audit_log(
+    db: Session,
+    school_id,
+    actor_user_id,
+    action: str,
+    entity_type: str,
+    entity_id,
+    description: str | None = None,
+    old_values: dict | None = None,
+    new_values: dict | None = None,
+):
+    audit_log = FeeAuditLog(
+        school_id=school_id,
+        actor_user_id=actor_user_id,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        description=description,
+        old_values=old_values,
+        new_values=new_values,
+    )
+
+    db.add(audit_log)
 
 def generate_reference(prefix: str) -> str:
     return f"{prefix}-{uuid4().hex[:12].upper()}"
@@ -416,6 +432,8 @@ def record_fee_payment(
     db: Session,
     school_id,
     data,
+    actor_user_id=None,
+
 ):
     student = db.query(Student).filter(
         Student.id == data.student_id,
@@ -438,6 +456,35 @@ def record_fee_payment(
     )
 
     db.add(payment)
+    db.flush()
+
+    write_fee_audit_log(
+        db=db,
+        school_id=school_id,
+        actor_user_id=actor_user_id,
+        action="PAYMENT_RECORDED",
+        entity_type="FeePayment",
+        entity_id=payment.id,
+        description=f"Payment recorded. Receipt: {payment.receipt_number}",
+        new_values={
+            "receipt_number": str(payment.receipt_number),
+            "student_id": str(payment.student_id),
+            "amount": str(payment.amount),
+            "method": str(payment.method),
+            "transaction_reference": (
+                str(payment.transaction_reference)
+                if payment.transaction_reference else None
+            ),
+            "payment_date": (
+                payment.payment_date.isoformat()
+                if payment.payment_date else None
+            ),
+        },
+    )
+
+    db.commit()
+    db.refresh(payment)
+    return payment
 
     try:
         db.commit()
@@ -457,6 +504,8 @@ def allocate_payment(
     db: Session,
     school_id,
     data,
+    actor_user_id=None,
+
 ):
     payment = get_payment(
         db,
@@ -522,14 +571,30 @@ def allocate_payment(
         db.add(allocation)
         db.flush()
 
-        update_invoice_status(
-            db,
-            school_id,
-            invoice,
+        update_invoice_status(db, invoice)
+
+        write_fee_audit_log(
+            db=db,
+            school_id=school_id,
+            actor_user_id=actor_user_id,
+            action="PAYMENT_ALLOCATED",
+            entity_type="PaymentAllocation",
+            entity_id=allocation.id,
+            description=(
+                f"Payment allocated to invoice {invoice.invoice_number}"
+            ),
+            new_values={
+                "payment_id": str(payment.id),
+                "invoice_id": str(invoice.id),
+                "student_id": str(invoice.student_id),
+                "allocated_amount": str(allocation.amount),
+                "invoice_status": str(invoice.status),
+            },
         )
 
         db.commit()
         db.refresh(allocation)
+        return allocation
 
     except Exception:
         db.rollback()
@@ -591,4 +656,81 @@ def get_student_fee_balance(
         "total_invoiced": total_invoiced,
         "total_paid": total_paid,
         "outstanding_balance": total_invoiced - total_paid,
+    }
+
+
+def get_payment_receipt(db: Session, school_id, payment_id):
+    payment = (
+        db.query(FeePayment)
+        .filter(
+            FeePayment.id == payment_id,
+            FeePayment.school_id == school_id,
+        )
+        .first()
+    )
+
+    if not payment:
+        raise HTTPException(
+            status_code=404,
+            detail="Payment not found",
+        )
+
+    student = (
+        db.query(Student)
+        .filter(
+            Student.id == payment.student_id,
+            Student.school_id == school_id,
+        )
+        .first()
+    )
+
+    if not student:
+        raise HTTPException(
+            status_code=404,
+            detail="Student associated with this payment was not found",
+        )
+
+    allocation_rows = (
+        db.query(
+            PaymentAllocation,
+            StudentInvoice.invoice_number,
+        )
+        .join(
+            StudentInvoice,
+            PaymentAllocation.invoice_id == StudentInvoice.id,
+        )
+        .filter(
+            PaymentAllocation.payment_id == payment.id,
+            PaymentAllocation.school_id == school_id,
+            StudentInvoice.school_id == school_id,
+        )
+        .order_by(PaymentAllocation.allocated_at.asc())
+        .all()
+    )
+
+    allocations = [
+        {
+            "invoice_id": allocation.invoice_id,
+            "invoice_number": invoice_number,
+            "amount": allocation.amount,
+            "allocated_at": allocation.allocated_at,
+        }
+        for allocation, invoice_number in allocation_rows
+    ]
+
+    total_allocated = sum(
+        (allocation.amount for allocation, _ in allocation_rows),
+        Decimal("0.00"),
+    )
+
+    unallocated_amount = payment.amount - total_allocated
+
+    return {
+        "payment": payment,
+        "student_name": (
+            f"{student.first_name} {student.last_name}"
+        ),
+        "allocations": allocations,
+        "total_allocated": total_allocated,
+        "unallocated_amount": unallocated_amount,
     }
