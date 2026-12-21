@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import (get_current_membership, require_permission,)
 
 from app.modules.students import service
 from app.modules.students.schemas import (StudentCreate, StudentUpdate, StudentResponse, EnrollmentCreate, EnrollmentResponse, ClassPlacementCreate, ClassHistoryResponse,)
@@ -23,7 +23,7 @@ router = APIRouter(
 def register_student(
     data: StudentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.create"))
 ):
     return service.create_student(
         db,
@@ -37,7 +37,8 @@ def get_students(
     search: str | None = Query(default=None, max_length=100),
     student_status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+      membership=Depends(
+        require_permission("students.view")),
 ):
     return service.list_students(
         db,

@@ -10,6 +10,8 @@ from app.core.security import decode_access_token
 from app.models.user import User
 from app.models.membership import ( SchoolMembership, MembershipStatus,)
 from app.models.school import School, SchoolStatus
+from app.models.role import Role, MembershipRole
+from app.models.permission import Permission, RolePermission
 
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -107,3 +109,48 @@ def get_current_membership(
         )
 
     return membership
+
+
+def require_permission(permission_name: str):
+    """
+    Require the current school membership to have
+    a specific permission through one of its assigned roles.
+    """
+
+    def permission_checker(
+        membership: SchoolMembership = Depends(
+            get_current_membership
+        ),
+        db: Session = Depends(get_db),
+    ):
+        has_permission = (
+            db.query(Permission.id)
+            .join(
+                RolePermission,
+                RolePermission.permission_id == Permission.id
+            )
+            .join(
+                Role,
+                Role.id == RolePermission.role_id
+            )
+            .join(
+                MembershipRole,
+                MembershipRole.role_id == Role.id
+            )
+            .filter(
+                MembershipRole.membership_id == membership.id,
+                Role.school_id == membership.school_id,
+                Permission.name == permission_name,
+            )
+            .first()
+        )
+
+        if not has_permission:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: {permission_name}",
+            )
+
+        return membership
+
+    return permission_checker

@@ -17,6 +17,7 @@ from app.models.audit_log import AuditLog
 
 from app.schemas.school import SchoolRegistrationRequest
 from app.core.security import hash_password
+from app.modules.authorization.service import provision_default_roles
 
 
 SCHOOL_ADMIN_PERMISSIONS = [
@@ -42,6 +43,7 @@ SCHOOL_ADMIN_PERMISSIONS = [
     ("reports.view", "View reports"),
     ("audit.view", "View audit logs"),
 ]
+
 
 
 
@@ -106,37 +108,14 @@ def create_school_registration(
         db.add(membership)
         db.flush()
 
-        admin_role = Role(
+        # Provision all default school roles and permissions.
+        roles = provision_default_roles(
+            db=db,
             school_id=school.id,
-            name="School Administrator",
-            key="school_admin",
-            description="Full administrative access within this school",
-            is_system=True,
         )
 
-        db.add(admin_role)
-        db.flush()
-
-        for permission_name, description in SCHOOL_ADMIN_PERMISSIONS:
-
-            permission = db.query(Permission).filter(
-                Permission.name == permission_name
-            ).first()
-
-            if not permission:
-                permission = Permission(
-                    name=permission_name,
-                    description=description,
-                )
-                db.add(permission)
-                db.flush()
-
-            role_permission = RolePermission(
-                role_id=admin_role.id,
-                permission_id=permission.id,
-            )
-
-            db.add(role_permission)
+        # Assign the first administrator's role.
+        admin_role = roles["school_admin"]
 
         db.add(
             MembershipRole(
@@ -169,3 +148,4 @@ def create_school_registration(
     except Exception:
         db.rollback()
         raise
+
