@@ -1,10 +1,11 @@
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
 
 from app.modules.timetable import service
 from app.modules.timetable.schemas import (
@@ -16,7 +17,10 @@ from app.modules.timetable.schemas import (
     TimetableEntryResponse,
 )
 
-router = APIRouter(prefix="/timetables", tags=["Timetable Management"])
+router = APIRouter(
+    prefix="/timetables",
+    tags=["Timetable Management"],
+)
 
 
 # PERIODS
@@ -29,17 +33,24 @@ router = APIRouter(prefix="/timetables", tags=["Timetable Management"])
 def create_period(
     data: PeriodCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
-    return service.create_period(db, membership.school_id, data)
+    return service.create_period(
+        db,
+        membership.school_id,
+        data,
+    )
 
 
 @router.get("/periods", response_model=list[PeriodResponse])
 def list_periods(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.view")),
 ):
-    return service.list_periods(db, membership.school_id)
+    return service.list_periods(
+        db,
+        membership.school_id,
+    )
 
 
 # TIMETABLES
@@ -52,27 +63,36 @@ def list_periods(
 def create_timetable(
     data: TimetableCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
-    return service.create_timetable(db, membership.school_id, data)
+    return service.create_timetable(
+        db,
+        membership.school_id,
+        data,
+    )
 
 
 @router.get("", response_model=list[TimetableResponse])
 def list_timetables(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.view")),
 ):
-    return service.list_timetables(db, membership.school_id)
+    return service.list_timetables(
+        db,
+        membership.school_id,
+    )
 
 
 @router.get("/{timetable_id}", response_model=TimetableResponse)
 def get_timetable(
     timetable_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.view")),
 ):
     return service.get_timetable(
-        db, membership.school_id, timetable_id
+        db,
+        membership.school_id,
+        timetable_id,
     )
 
 
@@ -87,10 +107,13 @@ def add_timetable_entry(
     timetable_id: UUID,
     data: TimetableEntryCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
     return service.add_timetable_entry(
-        db, membership.school_id, timetable_id, data
+        db,
+        membership.school_id,
+        timetable_id,
+        data,
     )
 
 
@@ -101,10 +124,12 @@ def add_timetable_entry(
 def list_timetable_entries(
     timetable_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.view")),
 ):
     return service.list_timetable_entries(
-        db, membership.school_id, timetable_id
+        db,
+        membership.school_id,
+        timetable_id,
     )
 
 
@@ -113,10 +138,13 @@ def delete_timetable_entry(
     timetable_id: UUID,
     entry_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
     return service.delete_timetable_entry(
-        db, membership.school_id, timetable_id, entry_id
+        db,
+        membership.school_id,
+        timetable_id,
+        entry_id,
     )
 
 
@@ -129,10 +157,12 @@ def delete_timetable_entry(
 def publish_timetable(
     timetable_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
     return service.publish_timetable(
-        db, membership.school_id, timetable_id
+        db,
+        membership.school_id,
+        timetable_id,
     )
 
 
@@ -143,8 +173,10 @@ def publish_timetable(
 def archive_timetable(
     timetable_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("timetable.manage")),
 ):
     return service.archive_timetable(
-        db, membership.school_id, timetable_id
+        db,
+        membership.school_id,
+        timetable_id,
     )

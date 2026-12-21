@@ -1,13 +1,22 @@
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import (get_current_membership, require_permission,)
+from app.core.dependencies import require_permission
 
 from app.modules.students import service
-from app.modules.students.schemas import (StudentCreate, StudentUpdate, StudentResponse, EnrollmentCreate, EnrollmentResponse, ClassPlacementCreate, ClassHistoryResponse,)
+from app.modules.students.schemas import (
+    StudentCreate,
+    StudentUpdate,
+    StudentResponse,
+    EnrollmentCreate,
+    EnrollmentResponse,
+    ClassPlacementCreate,
+    ClassHistoryResponse,
+)
 
 router = APIRouter(
     prefix="/students",
@@ -23,7 +32,7 @@ router = APIRouter(
 def register_student(
     data: StudentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(require_permission("students.create"))
+    membership=Depends(require_permission("students.create")),
 ):
     return service.create_student(
         db,
@@ -37,8 +46,7 @@ def get_students(
     search: str | None = Query(default=None, max_length=100),
     student_status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-      membership=Depends(
-        require_permission("students.view")),
+    membership=Depends(require_permission("students.view")),
 ):
     return service.list_students(
         db,
@@ -52,7 +60,7 @@ def get_students(
 def get_student(
     student_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.view")),
 ):
     return service.get_student(
         db,
@@ -66,7 +74,7 @@ def update_student(
     student_id: UUID,
     data: StudentUpdate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.update")),
 ):
     return service.update_student(
         db,
@@ -85,7 +93,7 @@ def enroll_student(
     student_id: UUID,
     data: EnrollmentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.update")),
 ):
     return service.create_enrollment(
         db,
@@ -102,7 +110,7 @@ def enroll_student(
 def get_enrollments(
     student_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.view")),
 ):
     return service.get_student_enrollments(
         db,
@@ -120,7 +128,7 @@ def place_student(
     student_id: UUID,
     data: ClassPlacementCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.update")),
 ):
     return service.place_student_in_class(
         db,
@@ -137,7 +145,7 @@ def place_student(
 def get_class_history(
     student_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("students.view")),
 ):
     return service.get_student_class_history(
         db,

@@ -1,14 +1,16 @@
+
 from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, HTTPException
 from sqlalchemy.orm import Session
-from app.modules.fees.receipt_pdf import generate_payment_receipt_pdf
-from app.models import School
+
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
+from app.models import School
 
 from app.modules.fees import service
+from app.modules.fees.receipt_pdf import generate_payment_receipt_pdf
 from app.modules.fees.schemas import (
     FeeCategoryCreate,
     FeeCategoryResponse,
@@ -26,7 +28,7 @@ from app.modules.fees.schemas import (
     DailyCollectionsReport,
     TermCollectionsReport,
     OutstandingFeesReport,
-    PaymentMethodSummaryReport
+    PaymentMethodSummaryReport,
 )
 
 
@@ -36,9 +38,9 @@ router = APIRouter(
 )
 
 
-# -------------------------
-# Fee Categories
-# -------------------------
+# --------------------------------------------------
+# FEE CATEGORIES
+# --------------------------------------------------
 
 @router.post(
     "/fee-categories",
@@ -48,7 +50,7 @@ router = APIRouter(
 def create_fee_category(
     data: FeeCategoryCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.manage")),
 ):
     return service.create_fee_category(
         db=db,
@@ -63,7 +65,7 @@ def create_fee_category(
 )
 def list_fee_categories(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.list_fee_categories(
         db=db,
@@ -71,9 +73,9 @@ def list_fee_categories(
     )
 
 
-# -------------------------
-# Fee Structures
-# -------------------------
+# --------------------------------------------------
+# FEE STRUCTURES
+# --------------------------------------------------
 
 @router.post(
     "/fee-structures",
@@ -83,7 +85,7 @@ def list_fee_categories(
 def create_fee_structure(
     data: FeeStructureCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.manage")),
 ):
     return service.create_fee_structure(
         db=db,
@@ -98,7 +100,7 @@ def create_fee_structure(
 )
 def list_fee_structures(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.list_fee_structures(
         db=db,
@@ -115,7 +117,7 @@ def add_fee_structure_item(
     structure_id: UUID,
     data: FeeStructureItemCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.manage")),
 ):
     return service.add_fee_structure_item(
         db=db,
@@ -125,9 +127,9 @@ def add_fee_structure_item(
     )
 
 
-# -------------------------
-# Student Invoices
-# -------------------------
+# --------------------------------------------------
+# STUDENT INVOICES
+# --------------------------------------------------
 
 @router.post(
     "/invoices",
@@ -137,7 +139,7 @@ def add_fee_structure_item(
 def generate_student_invoice(
     data: StudentInvoiceCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.manage")),
 ):
     return service.generate_student_invoice(
         db=db,
@@ -153,7 +155,7 @@ def generate_student_invoice(
 def list_student_invoices(
     student_id: UUID | None = Query(default=None),
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.list_student_invoices(
         db=db,
@@ -166,7 +168,7 @@ def list_student_invoices(
 def get_invoice_balance(
     invoice_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.get_invoice_balance(
         db=db,
@@ -175,9 +177,9 @@ def get_invoice_balance(
     )
 
 
-# -------------------------
-# Payments
-# -------------------------
+# --------------------------------------------------
+# PAYMENTS
+# --------------------------------------------------
 
 @router.post(
     "/payments",
@@ -187,7 +189,7 @@ def get_invoice_balance(
 def record_fee_payment(
     data: FeePaymentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.record_payment")),
 ):
     return service.record_fee_payment(
         db=db,
@@ -205,7 +207,7 @@ def record_fee_payment(
 def allocate_payment(
     data: PaymentAllocationCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.allocate_payment")),
 ):
     return service.allocate_payment(
         db=db,
@@ -214,15 +216,16 @@ def allocate_payment(
         actor_user_id=getattr(membership, "user_id", None),
     )
 
-# -------------------------
-# Student Fee Balances
-# -------------------------
+
+# --------------------------------------------------
+# STUDENT FEE BALANCES
+# --------------------------------------------------
 
 @router.get("/students/{student_id}/fee-balance")
 def get_student_fee_balance(
     student_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.get_student_fee_balance(
         db=db,
@@ -231,6 +234,10 @@ def get_student_fee_balance(
     )
 
 
+# --------------------------------------------------
+# PAYMENT RECEIPTS
+# --------------------------------------------------
+
 @router.get(
     "/payments/{payment_id}/receipt",
     response_model=PaymentReceiptResponse,
@@ -238,7 +245,7 @@ def get_student_fee_balance(
 def get_payment_receipt(
     payment_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     return service.get_payment_receipt(
         db=db,
@@ -254,7 +261,7 @@ def get_payment_receipt(
 def download_payment_receipt(
     payment_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view")),
 ):
     receipt_data = service.get_payment_receipt(
         db=db,
@@ -281,7 +288,9 @@ def download_payment_receipt(
         receipt_data=receipt_data,
     )
 
-    filename = f"receipt-{receipt_data['payment'].receipt_number}.pdf"
+    filename = (
+        f"receipt-{receipt_data['payment'].receipt_number}.pdf"
+    )
 
     return Response(
         content=pdf_bytes,
@@ -292,6 +301,10 @@ def download_payment_receipt(
     )
 
 
+# --------------------------------------------------
+# FINANCIAL REPORTS
+# --------------------------------------------------
+
 @router.get(
     "/reports/daily-collections",
     response_model=DailyCollectionsReport,
@@ -300,7 +313,7 @@ def daily_collections_report(
     start_date: date,
     end_date: date,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view_reports")),
 ):
     return service.get_daily_collections_report(
         db=db,
@@ -318,7 +331,7 @@ def term_collections_report(
     academic_year_id: UUID,
     term: str,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view_reports")),
 ):
     return service.get_term_collections_report(
         db=db,
@@ -326,6 +339,7 @@ def term_collections_report(
         academic_year_id=academic_year_id,
         term=term,
     )
+
 
 @router.get(
     "/reports/outstanding-balances",
@@ -336,7 +350,7 @@ def outstanding_fees_report(
     term: str | None = None,
     classroom_id: UUID | None = None,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view_reports")),
 ):
     return service.get_outstanding_fees_report(
         db=db,
@@ -346,6 +360,7 @@ def outstanding_fees_report(
         classroom_id=classroom_id,
     )
 
+
 @router.get(
     "/reports/payment-method-summary",
     response_model=PaymentMethodSummaryReport,
@@ -354,7 +369,7 @@ def payment_method_summary_report(
     start_date: date | None = None,
     end_date: date | None = None,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("fees.view_reports")),
 ):
     try:
         return service.get_payment_method_summary(

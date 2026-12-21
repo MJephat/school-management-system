@@ -16,6 +16,7 @@ from app.modules.attendance.router import router as attendance_router
 from app.modules.examinations.router import router as examinations_router
 from app.modules.examinations.report_router import (router as report_cards_router,)
 from app.modules.fees.router import router as fees_router
+from app.modules.authorization.router import router as authorization_router
 
 router = APIRouter()
 
@@ -31,6 +32,7 @@ router.include_router(attendance_router)
 router.include_router(examinations_router)
 router.include_router(report_cards_router)
 router.include_router(fees_router)
+router.include_router(authorization_router)
 
 @router.get("/health")
 def health_check():

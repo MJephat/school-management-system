@@ -1,11 +1,12 @@
 
 from uuid import UUID
 from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
 
 from app.modules.examinations import report_service
 from app.modules.examinations.report_models import (
@@ -83,6 +84,10 @@ def build_report_card_response(db: Session, report):
     )
 
 
+# --------------------------------------------------
+# GENERATE REPORT CARDS
+# --------------------------------------------------
+
 @router.post(
     "/generate",
     response_model=list[StudentReportCardResponse],
@@ -91,7 +96,7 @@ def build_report_card_response(db: Session, report):
 def generate_report_cards(
     data: GenerateReportCardsRequest,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     reports = report_service.generate_class_report_cards(
         db=db,
@@ -107,6 +112,10 @@ def generate_report_cards(
     ]
 
 
+# --------------------------------------------------
+# VIEW INDIVIDUAL REPORT CARD
+# --------------------------------------------------
+
 @router.get(
     "/{report_card_id}",
     response_model=StudentReportCardResponse,
@@ -114,7 +123,7 @@ def generate_report_cards(
 def get_report_card(
     report_card_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("reports.view")),
 ):
     report = (
         db.query(StudentReportCard)
@@ -126,10 +135,17 @@ def get_report_card(
     )
 
     if not report:
-        raise HTTPException(404, "Report card not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Report card not found",
+        )
 
     return build_report_card_response(db, report)
 
+
+# --------------------------------------------------
+# LIST CLASSROOM REPORT CARDS
+# --------------------------------------------------
 
 @router.get(
     "/examinations/{examination_id}/classrooms/{classroom_id}",
@@ -139,7 +155,7 @@ def list_class_report_cards(
     examination_id: UUID,
     classroom_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("reports.view")),
 ):
     reports = (
         db.query(StudentReportCard)
@@ -161,7 +177,10 @@ def list_class_report_cards(
     ]
 
 
-# publish individual report card
+# --------------------------------------------------
+# PUBLISH INDIVIDUAL REPORT CARD
+# --------------------------------------------------
+
 @router.post(
     "/{report_card_id}/publish",
     response_model=StudentReportCardResponse,
@@ -169,7 +188,7 @@ def list_class_report_cards(
 def publish_report_card(
     report_card_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("reports.publish")),
 ):
     report = (
         db.query(StudentReportCard)
@@ -181,10 +200,16 @@ def publish_report_card(
     )
 
     if not report:
-        raise HTTPException(404, "Report card not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Report card not found",
+        )
 
     if report.status == "published":
-        raise HTTPException(400, "Report card is already published")
+        raise HTTPException(
+            status_code=400,
+            detail="Report card is already published",
+        )
 
     report.status = "published"
     report.published_at = datetime.now(timezone.utc)
@@ -194,7 +219,11 @@ def publish_report_card(
 
     return build_report_card_response(db, report)
 
-# Publish all reports for a classroom
+
+# --------------------------------------------------
+# PUBLISH ALL CLASSROOM REPORT CARDS
+# --------------------------------------------------
+
 @router.post(
     "/examinations/{examination_id}/classrooms/{classroom_id}/publish",
     response_model=list[StudentReportCardResponse],
@@ -203,7 +232,7 @@ def publish_class_report_cards(
     examination_id: UUID,
     classroom_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("reports.publish")),
 ):
     reports = (
         db.query(StudentReportCard)
@@ -216,7 +245,10 @@ def publish_class_report_cards(
     )
 
     if not reports:
-        raise HTTPException(404, "No report cards found for this classroom")
+        raise HTTPException(
+            status_code=404,
+            detail="No report cards found for this classroom",
+        )
 
     published_at = datetime.now(timezone.utc)
 

@@ -27,6 +27,10 @@ DEFAULT_ROLES = {
             "fees.view",
             "fees.view_reports",
             "audit.view",
+            "subjects.view",
+            "subjects.manage",
+            "timetable.view",
+            "timetable.manage",
         ],
     },
 
@@ -46,6 +50,8 @@ DEFAULT_ROLES = {
             "assessments.view",
             "assessments.manage",
             "reports.view",
+            "subjects.view",
+            "subjects.manage",
         ],
     },
 

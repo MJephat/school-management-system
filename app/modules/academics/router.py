@@ -1,12 +1,36 @@
+
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
 
 from app.modules.academics import service
-from app.modules.academics.models import ( GradeLevel, Stream, Department, Pathway, Subject, Classroom, ClassSubject,)
-from app.modules.academics.schema import ( GradeLevelCreate, GradeLevelResponse,  StreamCreate,  StreamResponse,  DepartmentCreate, DepartmentResponse, SubjectCreate, SubjectResponse, PathwayCreate, PathwayResponse, ClassroomCreate,  ClassroomResponse,  ClassSubjectCreate, ClassSubjectResponse,)
+from app.modules.academics.models import (
+    GradeLevel,
+    Stream,
+    Department,
+    Pathway,
+    Subject,
+    Classroom,
+    ClassSubject,
+)
+from app.modules.academics.schema import (
+    GradeLevelCreate,
+    GradeLevelResponse,
+    StreamCreate,
+    StreamResponse,
+    DepartmentCreate,
+    DepartmentResponse,
+    SubjectCreate,
+    SubjectResponse,
+    PathwayCreate,
+    PathwayResponse,
+    ClassroomCreate,
+    ClassroomResponse,
+    ClassSubjectCreate,
+    ClassSubjectResponse,
+)
 
 router = APIRouter(
     prefix="/academics",
@@ -26,7 +50,7 @@ router = APIRouter(
 def create_grade_level(
     data: GradeLevelCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.manage")),
 ):
     return service.create_record(
         db, GradeLevel, data.model_dump(), membership.school_id
@@ -36,7 +60,7 @@ def create_grade_level(
 @router.get("/grade-levels", response_model=list[GradeLevelResponse])
 def get_grade_levels(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.view")),
 ):
     return service.list_records(db, GradeLevel, membership.school_id)
 
@@ -53,7 +77,7 @@ def get_grade_levels(
 def create_stream(
     data: StreamCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.manage")),
 ):
     return service.create_record(
         db, Stream, data.model_dump(), membership.school_id
@@ -63,7 +87,7 @@ def create_stream(
 @router.get("/streams", response_model=list[StreamResponse])
 def get_streams(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.view")),
 ):
     return service.list_records(db, Stream, membership.school_id)
 
@@ -80,7 +104,7 @@ def get_streams(
 def create_department(
     data: DepartmentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.manage")),
 ):
     return service.create_record(
         db, Department, data.model_dump(), membership.school_id
@@ -90,7 +114,7 @@ def create_department(
 @router.get("/departments", response_model=list[DepartmentResponse])
 def get_departments(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.view")),
 ):
     return service.list_records(db, Department, membership.school_id)
 
@@ -107,7 +131,7 @@ def get_departments(
 def create_subject(
     data: SubjectCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("subjects.manage")),
 ):
     return service.create_subject(db, data, membership.school_id)
 
@@ -115,7 +139,7 @@ def create_subject(
 @router.get("/subjects", response_model=list[SubjectResponse])
 def get_subjects(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("subjects.view")),
 ):
     return service.list_records(db, Subject, membership.school_id)
 
@@ -132,7 +156,7 @@ def get_subjects(
 def create_pathway(
     data: PathwayCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.manage")),
 ):
     return service.create_record(
         db, Pathway, data.model_dump(), membership.school_id
@@ -142,7 +166,7 @@ def create_pathway(
 @router.get("/pathways", response_model=list[PathwayResponse])
 def get_pathways(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.view")),
 ):
     return service.list_records(db, Pathway, membership.school_id)
 
@@ -159,7 +183,7 @@ def get_pathways(
 def create_classroom(
     data: ClassroomCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.manage")),
 ):
     return service.create_classroom(db, data, membership.school_id)
 
@@ -167,7 +191,7 @@ def create_classroom(
 @router.get("/classrooms", response_model=list[ClassroomResponse])
 def get_classrooms(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("academics.view")),
 ):
     return service.list_records(db, Classroom, membership.school_id)
 
@@ -184,7 +208,7 @@ def get_classrooms(
 def assign_subject_to_class(
     data: ClassSubjectCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("subjects.manage")),
 ):
     return service.create_class_subject(db, data, membership.school_id)
 
@@ -195,6 +219,6 @@ def assign_subject_to_class(
 )
 def get_class_subjects(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("subjects.view")),
 ):
     return service.list_records(db, ClassSubject, membership.school_id)

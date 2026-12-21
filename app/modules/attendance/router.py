@@ -2,11 +2,11 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
 
 from app.modules.attendance import service
 from app.modules.attendance.schemas import (
@@ -15,7 +15,6 @@ from app.modules.attendance.schemas import (
     AttendanceItemResponse,
     AttendanceUpdate,
 )
-from app.modules.attendance.models import AttendanceSession
 
 router = APIRouter(
     prefix="/attendance",
@@ -31,7 +30,7 @@ router = APIRouter(
 def create_session(
     data: AttendanceSessionCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.manage")),
 ):
     return service.create_attendance_session(
         db,
@@ -41,12 +40,15 @@ def create_session(
     )
 
 
-@router.get("/sessions", response_model=list[AttendanceSessionResponse])
+@router.get(
+    "/sessions",
+    response_model=list[AttendanceSessionResponse],
+)
 def list_sessions(
     classroom_id: UUID | None = None,
     attendance_date: date | None = None,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.view")),
 ):
     return service.list_attendance_sessions(
         db,
@@ -63,7 +65,7 @@ def list_sessions(
 def get_session(
     session_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.view")),
 ):
     return service.get_attendance_session(
         db,
@@ -79,7 +81,7 @@ def get_session(
 def get_session_records(
     session_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.view")),
 ):
     return service.list_session_records(
         db,
@@ -97,7 +99,7 @@ def update_record(
     attendance_id: UUID,
     data: AttendanceUpdate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.manage")),
 ):
     return service.update_attendance_record(
         db,
@@ -116,7 +118,7 @@ def update_record(
 def submit_session(
     session_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.manage")),
 ):
     return service.change_session_status(
         db,
@@ -133,7 +135,7 @@ def submit_session(
 def reopen_session(
     session_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.manage")),
 ):
     return service.change_session_status(
         db,
@@ -150,7 +152,7 @@ def reopen_session(
 def lock_session(
     session_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("attendance.manage")),
 ):
     return service.change_session_status(
         db,

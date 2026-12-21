@@ -1,15 +1,29 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
-from app.core.dependencies import get_current_membership
+from app.core.dependencies import require_permission
 
 from app.modules.examinations import service
-from app.modules.examinations.schemas import (ExaminationCreate, ExaminationResponse, AssessmentComponentCreate, AssessmentComponentResponse, BulkMarksCreate, StudentMarkResponse, StudentMarkUpdate, GradingScaleCreate, GradingScaleResponse, GradeBandCreate, GradeBandResponse, AssessmentComponentUpdate)
-from app.modules.examinations.models import (Examination, AssessmentComponent, StudentMark, GradingScale, GradeBand)
+from app.modules.examinations.schemas import (
+    ExaminationCreate,
+    ExaminationResponse,
+    AssessmentComponentCreate,
+    AssessmentComponentResponse,
+    BulkMarksCreate,
+    StudentMarkResponse,
+    StudentMarkUpdate,
+    GradingScaleCreate,
+    GradingScaleResponse,
+    GradeBandCreate,
+    GradeBandResponse,
+    AssessmentComponentUpdate,
+)
+from app.modules.examinations.models import AssessmentComponent
+
 
 router = APIRouter(
     prefix="/examinations",
@@ -29,7 +43,7 @@ router = APIRouter(
 def create_examination(
     data: ExaminationCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.create_examination(
         db,
@@ -45,7 +59,7 @@ def create_examination(
 def list_examinations(
     academic_year_id: UUID | None = None,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.list_examinations(
         db,
@@ -61,7 +75,7 @@ def list_examinations(
 def get_examination(
     examination_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.get_examination(
         db,
@@ -78,7 +92,7 @@ def update_examination_status(
     examination_id: UUID,
     status: str,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("examinations.publish")),
 ):
     return service.change_examination_status(
         db,
@@ -101,7 +115,7 @@ def create_assessment_component(
     examination_id: UUID,
     data: AssessmentComponentCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.create_assessment_component(
         db,
@@ -119,7 +133,7 @@ def list_assessment_components(
     examination_id: UUID,
     classroom_id: UUID | None = None,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.list_assessment_components(
         db,
@@ -127,6 +141,38 @@ def list_assessment_components(
         examination_id,
         classroom_id,
     )
+
+
+@router.patch(
+    "/components/{component_id}",
+    response_model=AssessmentComponentResponse,
+)
+def update_assessment_component(
+    component_id: UUID,
+    data: AssessmentComponentUpdate,
+    db: Session = Depends(get_db),
+    membership=Depends(require_permission("assessments.manage")),
+):
+    component = db.query(AssessmentComponent).filter(
+        AssessmentComponent.id == component_id,
+        AssessmentComponent.school_id == membership.school_id,
+    ).first()
+
+    if not component:
+        raise HTTPException(
+            status_code=404,
+            detail="Assessment component not found",
+        )
+
+    updates = data.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        setattr(component, field, value)
+
+    db.commit()
+    db.refresh(component)
+
+    return component
 
 
 # --------------------------------------------------
@@ -142,7 +188,7 @@ def enter_bulk_marks(
     component_id: UUID,
     data: BulkMarksCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.enter_bulk_marks(
         db,
@@ -160,7 +206,7 @@ def enter_bulk_marks(
 def list_component_marks(
     component_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.list_component_marks(
         db,
@@ -177,7 +223,7 @@ def update_student_mark(
     mark_id: UUID,
     data: StudentMarkUpdate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.update_student_mark(
         db,
@@ -200,7 +246,7 @@ def update_student_mark(
 def create_grading_scale(
     data: GradingScaleCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.create_grading_scale(
         db,
@@ -215,7 +261,7 @@ def create_grading_scale(
 )
 def list_grading_scales(
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.list_grading_scales(
         db,
@@ -232,7 +278,7 @@ def add_grade_band(
     grading_scale_id: UUID,
     data: GradeBandCreate,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.manage")),
 ):
     return service.add_grade_band(
         db,
@@ -249,39 +295,10 @@ def add_grade_band(
 def list_grade_bands(
     grading_scale_id: UUID,
     db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
+    membership=Depends(require_permission("assessments.view")),
 ):
     return service.list_grade_bands(
         db,
         membership.school_id,
         grading_scale_id,
     )
-
-
-@router.patch("/components/{component_id}", response_model=AssessmentComponentResponse)
-def update_assessment_component(
-    component_id: UUID,
-    data: AssessmentComponentUpdate,
-    db: Session = Depends(get_db),
-    membership=Depends(get_current_membership),
-):
-    component = db.query(AssessmentComponent).filter(
-        AssessmentComponent.id == component_id,
-        AssessmentComponent.school_id == membership.school_id,
-    ).first()
-
-    if not component:
-        raise HTTPException(
-            status_code=404,
-            detail="Assessment component not found"
-        )
-
-    updates = data.model_dump(exclude_unset=True)
-
-    for field, value in updates.items():
-        setattr(component, field, value)
-
-    db.commit()
-    db.refresh(component)
-
-    return component
