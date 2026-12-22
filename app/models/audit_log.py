@@ -63,3 +63,5 @@ class AuditLog(Base):
         Index("ix_audit_school_created", "school_id", "created_at"),
         Index("ix_audit_user_created", "user_id", "created_at"),
     )
+
+
